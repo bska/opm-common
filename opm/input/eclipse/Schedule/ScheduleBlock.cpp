@@ -57,15 +57,15 @@ void ScheduleBlock::push_front(const std::vector<DeckKeyword>& keywords)
     this->m_keywords.insert(this->m_keywords.begin(), keywords.begin(), keywords.end());
 }
 
-std::optional<DeckKeyword> ScheduleBlock::get(const std::string& kw) const
+const DeckKeyword* ScheduleBlock::get(const std::string& kw) const
 {
     const auto kwPos = std::ranges::find_if(this->m_keywords,
                                             [&kw](const DeckKeyword& keyword)
                                             { return keyword.name() == kw; });
 
     return (kwPos == this->m_keywords.end())
-        ? std::nullopt
-        : std::optional<DeckKeyword> { *kwPos };
+        ? nullptr
+        : &(*kwPos);
 }
 
 const time_point& ScheduleBlock::start_time() const
