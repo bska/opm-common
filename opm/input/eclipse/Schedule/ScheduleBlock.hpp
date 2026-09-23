@@ -60,7 +60,7 @@ public:
 
     /// Put \p keywords ahead of the block's own, in the order given.
     void push_front(const std::vector<DeckKeyword>& keywords);
-    std::optional<DeckKeyword> get(const std::string& kw) const;
+    const DeckKeyword* get(const std::string& kw) const;
     const time_point& start_time() const;
     const std::optional<time_point>& end_time() const;
     void end_time(const time_point& t);
