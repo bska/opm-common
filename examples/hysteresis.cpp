@@ -185,7 +185,7 @@ int main(int argc, char **argv)
     materialLawManager.initFromState(eclState);
     const auto& satnum = eclState.fieldProps().get_int("SATNUM");
     size_t n = satnum.size();
-    materialLawManager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    materialLawManager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = materialLawManager.materialLawParams(cellIdx);
 
     const auto& ph = eclState.runspec().phases();

@@ -30,18 +30,24 @@
 
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawTwoPhaseTypes.hpp>
 
+#include <cstddef>
 #include <functional>
 #include <memory>
-#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace Opm {
-    class EclEpsGridProperties;
+class EclEpsGridProperties;
 class EclipseState;
-}
+} // namespace Opm
 
 namespace Opm::EclMaterialLaw {
 
 template<class Traits> class Manager;
+
+} // namespace Opm::EclMaterialLaw
+
+namespace Opm::EclMaterialLaw {
 
 template<class Traits>
 class HystParams
@@ -52,29 +58,30 @@ public:
     using GasWaterHystParams = typename TwoPhaseTypes<Traits>::GasWaterHystParams;
     using OilWaterHystParams = typename TwoPhaseTypes<Traits>::OilWaterHystParams;
 
+    // Function argument 'lookupIdxOnLevelZeroAssigner' is added to lookup,
+    // for each leaf gridview cell with index 'elemIdx', its 'lookupIdx'
+    // (index of the parent/equivalent cell on level zero).
+    using LookupFunction = std::function<unsigned(unsigned)>;
+
     HystParams(typename Manager<Traits>::Params& params,
-               const EclEpsGridProperties& epsGridProperties,
-               const EclEpsGridProperties* epsImbGridProperties,
-               const EclipseState& eclState,
-               const Manager<Traits>& parent);
+               const Manager<Traits>&            parent,
+               const EclipseState&               eclState,
+               const std::vector<unsigned>&      numericAquiferCells,
+               const EclEpsGridProperties&       epsGridProperties,
+               const EclEpsGridProperties*       epsImbGridProperties);
 
     void finalize();
 
-    std::shared_ptr<GasOilHystParams> getGasOilParams()
+    const std::shared_ptr<GasOilHystParams>& getGasOilParams() const
     { return gasOilParams_; }
 
-    std::shared_ptr<OilWaterHystParams> getOilWaterParams()
+    const std::shared_ptr<OilWaterHystParams>& getOilWaterParams() const
     { return oilWaterParams_; }
 
-    std::shared_ptr<GasWaterHystParams> getGasWaterParams()
+    const std::shared_ptr<GasWaterHystParams>& getGasWaterParams() const
     { return gasWaterParams_; }
 
     void setConfig(unsigned satRegionIdx);
-
-    // Function argument 'lookupIdxOnLevelZeroAssigner' is added to lookup, for each
-    // leaf gridview cell with index 'elemIdx', its 'lookupIdx'
-    // (index of the parent/equivalent cell on level zero).
-    using LookupFunction = std::function<unsigned(unsigned)>;
 
     void setDrainageParamsOilGas(unsigned elemIdx, unsigned satRegionIdx,
                                  const LookupFunction& lookupIdxOnLevelZeroAssigner);
@@ -90,44 +97,47 @@ public:
 
     void setImbibitionParamsOilWater(unsigned elemIdx, unsigned satRegionIdx,
                                      const LookupFunction& lookupIdxOnLevelZeroAssigner);
+
     void setImbibitionParamsGasWater(unsigned elemIdx, unsigned satRegionIdx,
                                      const LookupFunction& lookupIdxOnLevelZeroAssigner);
 
 private:
-    bool hasGasWater_();
-    bool hasGasOil_();
-    bool hasOilWater_();
+    typename Manager<Traits>::Params& params_;
 
-    // Function argument 'lookupIdxOnLevelZeroAssigner' is added to lookup, for each
-    // leaf gridview cell with index 'elemIdx', its 'lookupIdx'
-    // (index of the parent/equivalent cell on level zero).
-    std::tuple<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
+    const Manager<Traits>& parent_;
+    const EclipseState& eclState_;
+    const std::vector<unsigned>& numericAquiferCells_;
+    const EclEpsGridProperties& epsGridProperties_;
+    const EclEpsGridProperties* epsImbGridProperties_;
+
+    std::shared_ptr<GasOilHystParams> gasOilParams_{};
+    std::shared_ptr<OilWaterHystParams> oilWaterParams_{};
+    std::shared_ptr<GasWaterHystParams> gasWaterParams_{};
+
+    bool hasGasWater_() const;
+    bool hasGasOil_() const;
+    bool hasOilWater_() const;
+
+    // Function argument 'lookupIdxOnLevelZeroAssigner' is added
+    // to lookup, for each leaf gridview cell with index 'elemIdx',
+    // its 'lookupIdx' (index of the parent/equivalent cell on level zero).
+    std::pair<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
     readScaledEpsPoints_(const EclEpsGridProperties& epsGridProperties,
                          unsigned elemIdx,
                          EclTwoPhaseSystemType type,
-                         const LookupFunction& lookupIdxOnLevelZeroAssigner);
+                         const LookupFunction& lookupIdxOnLevelZeroAssigner) const;
 
-    std::tuple<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
+    std::pair<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
     readScaledEpsPointsDrainage_(unsigned elemIdx,
                                  EclTwoPhaseSystemType type,
-                                 const LookupFunction& lookupIdxOnLevelZeroAssigner);
+                                 const LookupFunction& lookupIdxOnLevelZeroAssigner) const;
 
-    std::tuple<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
+    std::pair<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>>
     readScaledEpsPointsImbibition_(unsigned elemIdx,
                                    EclTwoPhaseSystemType type,
-                                   const LookupFunction& lookupIdxOnLevelZeroAssigner);
-
-    std::shared_ptr<GasOilHystParams> gasOilParams_;
-    std::shared_ptr<OilWaterHystParams> oilWaterParams_;
-    std::shared_ptr<GasWaterHystParams> gasWaterParams_;
-
-    typename Manager<Traits>::Params& params_;
-    const EclEpsGridProperties& epsGridProperties_;
-    const EclEpsGridProperties* epsImbGridProperties_;
-    const EclipseState& eclState_;
-    const Manager<Traits>& parent_;
+                                   const LookupFunction& lookupIdxOnLevelZeroAssigner) const;
 };
 
 } // namespace Opm::EclMaterialLaw
 
-#endif
+#endif // OPM_ECL_MATERIAL_LAW_HYST_PARAMS_HPP

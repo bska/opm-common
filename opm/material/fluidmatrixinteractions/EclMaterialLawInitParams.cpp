@@ -20,9 +20,12 @@
 */
 
 #include <config.h>
+
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawInitParams.hpp>
 
 #include <opm/input/eclipse/EclipseState/EclipseState.hpp>
+#include <opm/input/eclipse/EclipseState/Aquifer/AquiferConfig.hpp>
+#include <opm/input/eclipse/EclipseState/Aquifer/NumericalAquifer/NumericalAquifers.hpp>
 
 #include <opm/material/fluidmatrixinteractions/DirectionalMaterialLawParams.hpp>
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawHystParams.hpp>
@@ -50,19 +53,21 @@ namespace Opm::EclMaterialLaw {
 
 template <class Traits>
 InitParams<Traits>::
-InitParams(const Manager<Traits>& parent,
-           const EclipseState& eclState,
-           std::size_t numCompressedElems)
-    : parent_{parent}
-    , eclState_{eclState}
-    , numCompressedElems_{numCompressedElems}
-    , epsGridProperties_(this->eclState_, false)
+InitParams(const Manager<Traits>&       parent,
+           const EclipseState&          eclState,
+           const std::size_t            numCompressedElems,
+           const std::vector<unsigned>& numAquiferCells)
+    : parent_             { parent }
+    , eclState_           { eclState }
+    , numCompressedElems_ { numCompressedElems }
+    , numAquiferCells_    { numAquiferCells }
+    , epsGridProperties_  (this->eclState_, false)
 {
     // read end point scaling grid properties
     // TODO: these objects might require some memory, can this be simplified?
     if (this->parent_.enableHysteresis()) {
-        this->epsImbGridProperties_
-            = std::make_unique<EclEpsGridProperties>(this->eclState_, /*useImbibition=*/true);
+        this->epsImbGridProperties_ = std::make_unique<EclEpsGridProperties>
+            (this->eclState_, /* useImbibition = */ true);
     }
 }
 
@@ -74,44 +79,50 @@ InitParams<Traits>::
 run(const IntLookupFunction& fieldPropIntOnLeafAssigner,
     const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
-    readUnscaledEpsPointsVectors_();
-    readEffectiveParameters_();
-    initSatnumRegionArray_(fieldPropIntOnLeafAssigner);
-    copySatnumArrays_(fieldPropIntOnLeafAssigner);
-    initOilWaterScaledEpsInfo_();
-    initMaterialLawParamVectors_();
-    std::vector<const std::vector<int>*> satnumArray;
-    std::vector<const std::vector<int>*> imbnumArray;
-    std::vector<std::vector<MaterialLawParams>*> mlpArray;
-    initArrays_(satnumArray, imbnumArray, mlpArray);
+    this->readUnscaledEpsPointsVectors_();
+    this->readEffectiveParameters_();
+    this->initSatnumRegionArray_(fieldPropIntOnLeafAssigner);
+    this->copySatnumArrays_(fieldPropIntOnLeafAssigner);
+    this->initOilWaterScaledEpsInfo_();
+    this->initMaterialLawParamVectors_();
+
+    auto satnumArray = std::vector<const std::vector<int>*> {};
+    auto imbnumArray = std::vector<const std::vector<int>*> {};
+    auto mlpArray    = std::vector<std::vector<MaterialLawParams>*> {};
+    this->initArrays_(satnumArray, imbnumArray, mlpArray);
+
     const auto num_arrays = mlpArray.size();
-    for (unsigned i = 0; i < num_arrays; i++) {
-#ifdef _OPENMP
-#pragma omp parallel for
-#endif
+    for (auto i = 0*num_arrays; i < num_arrays; ++i) {
         for (unsigned elemIdx = 0; elemIdx < this->numCompressedElems_; ++elemIdx) {
-            unsigned satRegionIdx = satRegion_(*satnumArray[i], elemIdx);
+            const unsigned satRegionIdx = this->satRegion_(*satnumArray[i], elemIdx);
+
             //unsigned satNumCell = this->parent_.satnumRegionArray_[elemIdx];
-            HystParams<Traits> hystParams{
-                params_,
-                epsGridProperties_,
-                epsImbGridProperties_.get(),
+            auto hystParams = HystParams<Traits> {
+                this->params_,
+                this->parent_,
                 this->eclState_,
-                this->parent_
+                this->numAquiferCells_,
+                this->epsGridProperties_,
+                this->epsImbGridProperties_.get()
             };
 
             hystParams.setConfig(satRegionIdx);
+
             hystParams.setDrainageParamsOilGas(elemIdx, satRegionIdx, lookupIdxOnLevelZeroAssigner);
             hystParams.setDrainageParamsOilWater(elemIdx, satRegionIdx, lookupIdxOnLevelZeroAssigner);
             hystParams.setDrainageParamsGasWater(elemIdx, satRegionIdx, lookupIdxOnLevelZeroAssigner);
+
             if (this->parent_.enableHysteresis()) {
-                unsigned imbRegionIdx = imbRegion_(*imbnumArray[i], elemIdx);
+                const unsigned imbRegionIdx = this->imbRegion_(*imbnumArray[i], elemIdx);
+
                 hystParams.setImbibitionParamsOilGas(elemIdx, imbRegionIdx, lookupIdxOnLevelZeroAssigner);
                 hystParams.setImbibitionParamsOilWater(elemIdx, imbRegionIdx, lookupIdxOnLevelZeroAssigner);
                 hystParams.setImbibitionParamsGasWater(elemIdx, imbRegionIdx, lookupIdxOnLevelZeroAssigner);
             }
+
             hystParams.finalize();
-            initThreePhaseParams_(hystParams, (*mlpArray[i])[elemIdx], satRegionIdx, elemIdx);
+
+            this->initThreePhaseParams_(hystParams, (*mlpArray[i])[elemIdx], satRegionIdx, elemIdx);
         }
     }
 }
@@ -129,10 +140,12 @@ copySatnumArrays_(const IntLookupFunction& fieldPropIntOnLeafAssigner)
     copyIntArray_(params_.imbnumXArray, "IMBNUMX", fieldPropIntOnLeafAssigner);
     copyIntArray_(params_.imbnumYArray, "IMBNUMY", fieldPropIntOnLeafAssigner);
     copyIntArray_(params_.imbnumZArray, "IMBNUMZ", fieldPropIntOnLeafAssigner);
-    // create the information for the imbibition region (IMBNUM). By default this is
-    // the same as the saturation region (SATNUM)
-    params_.imbnumRegionArray = params_.satnumRegionArray;
+
+    // Create the information for the imbibition region (IMBNUM).
+    // By default this is the same as the saturation region (SATNUM).
+    this->params_.imbnumRegionArray = params_.satnumRegionArray;
     copyIntArray_(params_.imbnumRegionArray, "IMBNUM", fieldPropIntOnLeafAssigner);
+
     assert(this->numCompressedElems_ == params_.satnumRegionArray.size());
     assert(!this->parent_.enableHysteresis() || this->numCompressedElems_ == params_.imbnumRegionArray.size());
 }
@@ -168,21 +181,26 @@ initArrays_(std::vector<const std::vector<int>*>& satnumArray,
     satnumArray.push_back(&params_.satnumRegionArray);
     imbnumArray.push_back(&params_.imbnumRegionArray);
     mlpArray.push_back(&params_.materialLawParams);
-    if (params_.dirMaterialLawParams) {
-        if (this->params_.hasDirectionalRelperms()) {
-            satnumArray.push_back(&params_.krnumXArray);
-            satnumArray.push_back(&params_.krnumYArray);
-            satnumArray.push_back(&params_.krnumZArray);
-        }
-        if (this->params_.hasDirectionalImbnum()) {
-            imbnumArray.push_back(&params_.imbnumXArray);
-            imbnumArray.push_back(&params_.imbnumYArray);
-            imbnumArray.push_back(&params_.imbnumZArray);
-        }
-        mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsX_);
-        mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsY_);
-        mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsZ_);
+
+    if (! params_.dirMaterialLawParams) {
+        return;
     }
+
+    if (this->params_.hasDirectionalRelperms()) {
+        satnumArray.push_back(&params_.krnumXArray);
+        satnumArray.push_back(&params_.krnumYArray);
+        satnumArray.push_back(&params_.krnumZArray);
+    }
+
+    if (this->params_.hasDirectionalImbnum()) {
+        imbnumArray.push_back(&params_.imbnumXArray);
+        imbnumArray.push_back(&params_.imbnumYArray);
+        imbnumArray.push_back(&params_.imbnumZArray);
+    }
+
+    mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsX_);
+    mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsY_);
+    mlpArray.push_back(&params_.dirMaterialLawParams->materialLawParamsZ_);
 }
 
 template <class Traits>
