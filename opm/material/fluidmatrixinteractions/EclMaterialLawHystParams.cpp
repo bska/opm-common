@@ -20,10 +20,18 @@
 */
 
 #include <config.h>
+
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawHystParams.hpp>
 
 #include <opm/material/fluidmatrixinteractions/EclEpsGridProperties.hpp>
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawManager.hpp>
+
+#include <algorithm>
+#include <cassert>
+#include <memory>
+#include <tuple>
+#include <utility>
+#include <vector>
 
 namespace Opm::EclMaterialLaw {
 
@@ -31,43 +39,42 @@ namespace Opm::EclMaterialLaw {
 template <class Traits>
 HystParams<Traits>::
 HystParams(typename Manager<Traits>::Params& params,
-           const EclEpsGridProperties& epsGridProperties,
-           const EclEpsGridProperties* epsImbGridProperties,
-           const EclipseState& eclState,
-           const Manager<Traits>& parent)
-    : params_(params)
-    , epsGridProperties_(epsGridProperties)
-    , epsImbGridProperties_(epsImbGridProperties)
-    , eclState_(eclState)
-    , parent_(parent)
-{
-    gasOilParams_ = std::make_shared<GasOilHystParams>();
-    oilWaterParams_ = std::make_shared<OilWaterHystParams>();
-    gasWaterParams_ = std::make_shared<GasWaterHystParams>();
-}
+           const Manager<Traits>&            parent,
+           const EclipseState&               eclState,
+           const std::vector<unsigned>&      numericAquiferCells,
+           const EclEpsGridProperties&       epsGridProperties,
+           const EclEpsGridProperties*       epsImbGridProperties)
+    : params_               { params }
+    , parent_               { parent }
+    , eclState_             { eclState }
+    , numericAquiferCells_  { numericAquiferCells }
+    , epsGridProperties_    { epsGridProperties }
+    , epsImbGridProperties_ { epsImbGridProperties }
+    , gasOilParams_         { std::make_shared<GasOilHystParams>() }
+    , oilWaterParams_       { std::make_shared<OilWaterHystParams>() }
+    , gasWaterParams_       { std::make_shared<GasWaterHystParams>() }
+{}
 
 /* public methods, alphabetically sorted */
 
 template <class Traits>
-void
-HystParams<Traits>::
-finalize()
+void HystParams<Traits>::finalize()
 {
-    if (hasGasOil_()) {
+    if (this->hasGasOil_()) {
         this->gasOilParams_->finalize();
     }
-    if (hasOilWater_()) {
+
+    if (this->hasOilWater_()) {
         this->oilWaterParams_->finalize();
     }
-    if (hasGasWater_()) {
+
+    if (this->hasGasWater_()) {
         this->gasWaterParams_->finalize();
     }
 }
 
 template <class Traits>
-void
-HystParams<Traits>::
-setConfig(unsigned satRegionIdx)
+void HystParams<Traits>::setConfig(const unsigned satRegionIdx)
 {
     if constexpr (Traits::enableHysteresis) {
         this->gasOilParams_->setConfig(this->parent_.hysteresisConfig());
@@ -85,83 +92,104 @@ setConfig(unsigned satRegionIdx)
 template <class Traits>
 void
 HystParams<Traits>::
-setDrainageParamsGasWater(unsigned elemIdx, unsigned satRegionIdx,
+setDrainageParamsGasWater(const unsigned        elemIdx,
+                          const unsigned        satRegionIdx,
                           const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
-    if (hasGasWater_()) {
-        auto [gasWaterScaledInfo, gasWaterScaledPoints]
-            = readScaledEpsPointsDrainage_(elemIdx, EclTwoPhaseSystemType::GasWater, lookupIdxOnLevelZeroAssigner);
-        typename TwoPhaseTypes<Traits>::GasWaterEpsParams gasWaterDrainParams;
-        gasWaterDrainParams.setConfig(this->parent_.gasWaterConfig());
-        gasWaterDrainParams.setUnscaledPoints(this->params_.gasWaterUnscaledPointsVector[satRegionIdx]);
-        gasWaterDrainParams.setScaledPoints(gasWaterScaledPoints);
-        gasWaterDrainParams.setEffectiveLawParams(this->params_.gasWaterEffectiveParamVector[satRegionIdx]);
-        gasWaterDrainParams.finalize();
-        if constexpr (Traits::enableHysteresis) {
-            this->gasWaterParams_->setDrainageParams(gasWaterDrainParams,
-                                                     gasWaterScaledInfo,
-                                                     EclTwoPhaseSystemType::GasWater);
-        } else {
-            *(this->gasWaterParams_) = gasWaterDrainParams;
-        }
+    if (! this->hasGasWater_()) { return; }
+
+    auto [gasWaterScaledInfo, gasWaterScaledPoints] = this->readScaledEpsPointsDrainage_
+        (elemIdx, EclTwoPhaseSystemType::GasWater, lookupIdxOnLevelZeroAssigner);
+
+    auto gasWaterDrainParams = typename TwoPhaseTypes<Traits>::GasWaterEpsParams{};
+
+    gasWaterDrainParams.setConfig(this->parent_.gasWaterConfig());
+
+    gasWaterDrainParams.setUnscaledPoints(this->params_.gasWaterUnscaledPointsVector[satRegionIdx]);
+    gasWaterDrainParams.setScaledPoints(gasWaterScaledPoints);
+    gasWaterDrainParams.setEffectiveLawParams(this->params_.gasWaterEffectiveParamVector[satRegionIdx]);
+
+    gasWaterDrainParams.finalize();
+
+    if constexpr (Traits::enableHysteresis) {
+        this->gasWaterParams_->setDrainageParams
+            (gasWaterDrainParams, gasWaterScaledInfo, EclTwoPhaseSystemType::GasWater);
+    }
+     else {
+        *this->gasWaterParams_ = gasWaterDrainParams;
     }
 }
 
 template <class Traits>
 void
 HystParams<Traits>::
-setDrainageParamsOilGas(unsigned elemIdx, unsigned satRegionIdx,
+setDrainageParamsOilGas(const unsigned        elemIdx,
+                        const unsigned        satRegionIdx,
                         const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
-    if (hasGasOil_()) {
-        auto [gasOilScaledInfo, gasOilScaledPoints]
-            = readScaledEpsPointsDrainage_(elemIdx, EclTwoPhaseSystemType::GasOil, lookupIdxOnLevelZeroAssigner);
-        typename TwoPhaseTypes<Traits>::GasOilEpsParams gasOilDrainParams;
-        gasOilDrainParams.setConfig(this->parent_.gasOilConfig());
-        gasOilDrainParams.setUnscaledPoints(this->params_.gasOilUnscaledPointsVector[satRegionIdx]);
-        gasOilDrainParams.setScaledPoints(gasOilScaledPoints);
-        gasOilDrainParams.setEffectiveLawParams(this->params_.gasOilEffectiveParamVector[satRegionIdx]);
-        gasOilDrainParams.finalize();
-        if constexpr (Traits::enableHysteresis) {
-            this->gasOilParams_->setDrainageParams(gasOilDrainParams,
-                                                   gasOilScaledInfo,
-                                                   EclTwoPhaseSystemType::GasOil);
-        } else {
-            *(this->gasOilParams_) = gasOilDrainParams;
-        }
+    if (! this->hasGasOil_()) { return; }
+
+    auto [gasOilScaledInfo, gasOilScaledPoints] = this->readScaledEpsPointsDrainage_
+        (elemIdx, EclTwoPhaseSystemType::GasOil, lookupIdxOnLevelZeroAssigner);
+
+    auto gasOilDrainParams = typename TwoPhaseTypes<Traits>::GasOilEpsParams{};
+
+    gasOilDrainParams.setConfig(this->parent_.gasOilConfig());
+
+    gasOilDrainParams.setUnscaledPoints(this->params_.gasOilUnscaledPointsVector[satRegionIdx]);
+    gasOilDrainParams.setScaledPoints(gasOilScaledPoints);
+    gasOilDrainParams.setEffectiveLawParams(this->params_.gasOilEffectiveParamVector[satRegionIdx]);
+
+    gasOilDrainParams.finalize();
+
+    if constexpr (Traits::enableHysteresis) {
+        this->gasOilParams_->setDrainageParams
+            (gasOilDrainParams, gasOilScaledInfo, EclTwoPhaseSystemType::GasOil);
+    }
+    else {
+        *this->gasOilParams_ = gasOilDrainParams;
     }
 }
 
 template <class Traits>
 void
 HystParams<Traits>::
-setDrainageParamsOilWater(unsigned elemIdx, unsigned satRegionIdx,
+setDrainageParamsOilWater(const unsigned        elemIdx,
+                          const unsigned        satRegionIdx,
                           const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
-    // We need to compute the oil-water scaled info even if we are running a two-phase case without
-    // water (e.g. gas-oil). The reason is that the oil-water scaled info is used when computing
-    // the initial condition see e.g. equilibrationhelpers.cc and initstateequil.cc
-    // Therefore, the below 7 lines should not be put inside the if(hasOilWater_){} below.
-    auto [oilWaterScaledInfo, oilWaterScaledPoints]
-        = readScaledEpsPointsDrainage_(elemIdx, EclTwoPhaseSystemType::OilWater, lookupIdxOnLevelZeroAssigner);
+    // We need to compute the oil-water scaled info even if we are running
+    // a two-phase case without water (e.g. gas-oil). The reason is that the
+    // oil-water scaled info is used when computing the initial condition see
+    // e.g. equilibrationhelpers.cc and initstateequil.cc. Therefore, the
+    // below 7 lines should not be put inside the if(hasOilWater_){} below.
+    auto [oilWaterScaledInfo, oilWaterScaledPoints] = this->readScaledEpsPointsDrainage_
+        (elemIdx, EclTwoPhaseSystemType::OilWater, lookupIdxOnLevelZeroAssigner);
+
     // TODO: This will reassign the same EclEpsScalingPointsInfo for each facedir
-    //  since we currently does not support facedir for the scaling points info
-    //  When such support is added, we need to extend the below vector which has info for each cell
-    //   to include three more vectors, one with info for each facedir of a cell
-    params_.oilWaterScaledEpsInfoDrainage[elemIdx] = oilWaterScaledInfo;
-    if (hasOilWater_()) {
-        typename TwoPhaseTypes<Traits>::OilWaterEpsParams oilWaterDrainParams;
+    //  since we currently does not support facedir for the scaling points info.
+    //  When such support is added, we need to extend the below vector which has
+    //  info for each cell to include three more vectors, one with info for each
+    //  facedir of a cell
+    this->params_.oilWaterScaledEpsInfoDrainage[elemIdx] = oilWaterScaledInfo;
+
+    if (this->hasOilWater_()) {
+        auto oilWaterDrainParams = typename TwoPhaseTypes<Traits>::OilWaterEpsParams{};
+
         oilWaterDrainParams.setConfig(this->parent_.oilWaterConfig());
+
         oilWaterDrainParams.setUnscaledPoints(this->params_.oilWaterUnscaledPointsVector[satRegionIdx]);
         oilWaterDrainParams.setScaledPoints(oilWaterScaledPoints);
         oilWaterDrainParams.setEffectiveLawParams(this->params_.oilWaterEffectiveParamVector[satRegionIdx]);
+
         oilWaterDrainParams.finalize();
+
         if constexpr (Traits::enableHysteresis) {
-            oilWaterParams_->setDrainageParams(oilWaterDrainParams,
-                                               oilWaterScaledInfo,
-                                               EclTwoPhaseSystemType::OilWater);
-        } else {
-            *(this->oilWaterParams_) = oilWaterDrainParams;
+            this->oilWaterParams_->setDrainageParams
+                (oilWaterDrainParams, oilWaterScaledInfo, EclTwoPhaseSystemType::OilWater);
+        }
+        else {
+            *this->oilWaterParams_ = oilWaterDrainParams;
         }
     }
 }
@@ -169,152 +197,184 @@ setDrainageParamsOilWater(unsigned elemIdx, unsigned satRegionIdx,
 template <class Traits>
 void
 HystParams<Traits>::
-setImbibitionParamsGasWater(unsigned elemIdx, unsigned imbRegionIdx,
+setImbibitionParamsGasWater(const unsigned        elemIdx,
+                            const unsigned        imbRegionIdx,
                             const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
     if constexpr (Traits::enableHysteresis) {
-        if (hasGasWater_()) {
-            auto [gasWaterScaledInfo, gasWaterScaledPoints]
-                = readScaledEpsPointsImbibition_(elemIdx, EclTwoPhaseSystemType::GasWater, lookupIdxOnLevelZeroAssigner);
-            typename EclMaterialLaw::TwoPhaseTypes<Traits>::GasWaterEpsParams gasWaterImbParamsHyst;
-            gasWaterImbParamsHyst.setConfig(this->parent_.gasWaterImbibitionConfig());
-            gasWaterImbParamsHyst.setUnscaledPoints(this->params_.gasWaterUnscaledPointsVector[imbRegionIdx]);
-            gasWaterImbParamsHyst.setScaledPoints(gasWaterScaledPoints);
-            gasWaterImbParamsHyst.setEffectiveLawParams(this->params_.gasWaterEffectiveParamVector[imbRegionIdx]);
-            gasWaterImbParamsHyst.finalize();
-            this->gasWaterParams_->setImbibitionParams(gasWaterImbParamsHyst,
-                                                       gasWaterScaledInfo,
-                                                       EclTwoPhaseSystemType::GasWater);
-        }
+        if (! this->hasGasWater_()) { return; }
+
+        auto [gasWaterScaledInfo, gasWaterScaledPoints] = this->readScaledEpsPointsImbibition_
+            (elemIdx, EclTwoPhaseSystemType::GasWater, lookupIdxOnLevelZeroAssigner);
+
+        auto gasWaterImbParamsHyst = typename EclMaterialLaw::TwoPhaseTypes<Traits>::GasWaterEpsParams{};
+
+        gasWaterImbParamsHyst.setConfig(this->parent_.gasWaterImbibitionConfig());
+
+        gasWaterImbParamsHyst.setUnscaledPoints(this->params_.gasWaterUnscaledPointsVector[imbRegionIdx]);
+        gasWaterImbParamsHyst.setScaledPoints(gasWaterScaledPoints);
+        gasWaterImbParamsHyst.setEffectiveLawParams(this->params_.gasWaterEffectiveParamVector[imbRegionIdx]);
+
+        gasWaterImbParamsHyst.finalize();
+
+        this->gasWaterParams_->setImbibitionParams
+            (gasWaterImbParamsHyst, gasWaterScaledInfo, EclTwoPhaseSystemType::GasWater);
     }
 }
 
 template <class Traits>
 void
 HystParams<Traits>::
-setImbibitionParamsOilGas(unsigned elemIdx, unsigned imbRegionIdx,
+setImbibitionParamsOilGas(const unsigned        elemIdx,
+                          const unsigned        imbRegionIdx,
                           const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
     if constexpr (Traits::enableHysteresis) {
-        if (hasGasOil_()) {
-            auto [gasOilScaledInfo, gasOilScaledPoints]
-                = readScaledEpsPointsImbibition_(elemIdx, EclTwoPhaseSystemType::GasOil, lookupIdxOnLevelZeroAssigner);
-            typename TwoPhaseTypes<Traits>::GasOilEpsParams gasOilImbParamsHyst;
-            gasOilImbParamsHyst.setConfig(this->parent_.gasOilImbibitionConfig());
-            gasOilImbParamsHyst.setUnscaledPoints(this->params_.gasOilUnscaledPointsVector[imbRegionIdx]);
-            gasOilImbParamsHyst.setScaledPoints(gasOilScaledPoints);
-            gasOilImbParamsHyst.setEffectiveLawParams(this->params_.gasOilEffectiveParamVector[imbRegionIdx]);
-            gasOilImbParamsHyst.finalize();
-            this->gasOilParams_->setImbibitionParams(gasOilImbParamsHyst,
-                                                     gasOilScaledInfo,
-                                                     EclTwoPhaseSystemType::GasOil);
-        }
+        if (! this->hasGasOil_()) { return; }
+
+        auto [gasOilScaledInfo, gasOilScaledPoints] = this->readScaledEpsPointsImbibition_
+            (elemIdx, EclTwoPhaseSystemType::GasOil, lookupIdxOnLevelZeroAssigner);
+
+        auto gasOilImbParamsHyst = typename TwoPhaseTypes<Traits>::GasOilEpsParams{};
+
+        gasOilImbParamsHyst.setConfig(this->parent_.gasOilImbibitionConfig());
+
+        gasOilImbParamsHyst.setUnscaledPoints(this->params_.gasOilUnscaledPointsVector[imbRegionIdx]);
+        gasOilImbParamsHyst.setScaledPoints(gasOilScaledPoints);
+        gasOilImbParamsHyst.setEffectiveLawParams(this->params_.gasOilEffectiveParamVector[imbRegionIdx]);
+
+        gasOilImbParamsHyst.finalize();
+
+        this->gasOilParams_->setImbibitionParams
+            (gasOilImbParamsHyst, gasOilScaledInfo, EclTwoPhaseSystemType::GasOil);
     }
 }
 
 template <class Traits>
 void
 HystParams<Traits>::
-setImbibitionParamsOilWater(unsigned elemIdx, unsigned imbRegionIdx,
+setImbibitionParamsOilWater(const unsigned        elemIdx,
+                            const unsigned        imbRegionIdx,
                             const LookupFunction& lookupIdxOnLevelZeroAssigner)
 {
     if constexpr (Traits::enableHysteresis) {
-        if (hasOilWater_()) {
-            auto [oilWaterScaledInfo, oilWaterScaledPoints]
-                = readScaledEpsPointsImbibition_(elemIdx, EclTwoPhaseSystemType::OilWater, lookupIdxOnLevelZeroAssigner);
-            typename TwoPhaseTypes<Traits>::OilWaterEpsParams oilWaterImbParamsHyst;
-            oilWaterImbParamsHyst.setConfig(this->parent_.oilWaterImbibitionConfig());
-            oilWaterImbParamsHyst.setUnscaledPoints(this->params_.oilWaterUnscaledPointsVector[imbRegionIdx]);
-            oilWaterImbParamsHyst.setScaledPoints(oilWaterScaledPoints);
-            oilWaterImbParamsHyst.setEffectiveLawParams(this->params_.oilWaterEffectiveParamVector[imbRegionIdx]);
-            oilWaterImbParamsHyst.finalize();
-            this->oilWaterParams_->setImbibitionParams(oilWaterImbParamsHyst,
-                                                       oilWaterScaledInfo,
-                                                       EclTwoPhaseSystemType::OilWater);
-        }
+        if (! this->hasOilWater_()) { return; }
+
+        auto [oilWaterScaledInfo, oilWaterScaledPoints] = this->readScaledEpsPointsImbibition_
+            (elemIdx, EclTwoPhaseSystemType::OilWater, lookupIdxOnLevelZeroAssigner);
+
+        auto oilWaterImbParamsHyst = typename TwoPhaseTypes<Traits>::OilWaterEpsParams{};
+
+        oilWaterImbParamsHyst.setConfig(this->parent_.oilWaterImbibitionConfig());
+
+        oilWaterImbParamsHyst.setUnscaledPoints(this->params_.oilWaterUnscaledPointsVector[imbRegionIdx]);
+        oilWaterImbParamsHyst.setScaledPoints(oilWaterScaledPoints);
+        oilWaterImbParamsHyst.setEffectiveLawParams(this->params_.oilWaterEffectiveParamVector[imbRegionIdx]);
+
+        oilWaterImbParamsHyst.finalize();
+
+        this->oilWaterParams_->setImbibitionParams
+            (oilWaterImbParamsHyst, oilWaterScaledInfo, EclTwoPhaseSystemType::OilWater);
     }
 }
 
 /* private methods, alphabetically sorted */
 
 template <class Traits>
-bool
-HystParams<Traits>::
-hasGasOil_()
+bool HystParams<Traits>::hasGasOil_() const
 {
     return this->parent_.hasGas() && this->parent_.hasOil();
 }
 
 template <class Traits>
-bool
-HystParams<Traits>::
-hasGasWater_()
+bool HystParams<Traits>::hasGasWater_() const
 {
     return this->parent_.hasGas() && this->parent_.hasWater() && !this->parent_.hasOil();
 }
 
 template <class Traits>
-bool
-HystParams<Traits>::
-hasOilWater_()
+bool HystParams<Traits>::hasOilWater_() const
 {
     return this->parent_.hasOil() && this->parent_.hasWater();
 }
 
 template <class Traits>
-std::tuple<EclEpsScalingPointsInfo<typename Traits::Scalar>,
-           EclEpsScalingPoints<typename Traits::Scalar>>
+std::pair<EclEpsScalingPointsInfo<typename Traits::Scalar>,
+          EclEpsScalingPoints<typename Traits::Scalar>>
 HystParams<Traits>::
 readScaledEpsPoints_(const EclEpsGridProperties& epsGridProperties,
-                     unsigned elemIdx,
-                     EclTwoPhaseSystemType type,
-                     const LookupFunction& fieldPropIdxOnLevelZero)
+                     const unsigned              elemIdx,
+                     const EclTwoPhaseSystemType type,
+                     const LookupFunction&       fieldPropIdxOnLevelZero) const
 {
-    const EclEpsConfig& config =
-        (type == EclTwoPhaseSystemType::OilWater) ?
-            this->parent_.oilWaterConfig() : ( (type == EclTwoPhaseSystemType::GasOil) ?
-            this->parent_.gasOilConfig() : this->parent_.gasWaterConfig() );
-    // For CpGrids with LGRs, field prop is inherited from parent/equivalent cell from level 0.
-    // 'lookupIdx' is the index on level zero of the parent cell or the equivalent cell of the
-    // leaf grid view cell with index 'elemIdx'.
+    // For CpGrids with LGRs, field prop is inherited from parent/equivalent
+    // cell from level 0.  LookupIdx is the index on level zero of the parent
+    // cell or the equivalent cell of the leaf grid view cell with index 'elemIdx'.
     const auto lookupIdx = fieldPropIdxOnLevelZero(elemIdx);
-    unsigned satRegionIdx = epsGridProperties.satRegion( lookupIdx /* coincides with elemIdx when no LGRs */ );
-    // Copy-construct a new instance of EclEpsScalingPointsInfo
-    EclEpsScalingPointsInfo<Scalar> destInfo(this->parent_.unscaledEpsInfo(satRegionIdx));
-    // TODO: currently epsGridProperties does not implement a face direction, e.g. SWLX, SWLY,...
-    //  when these keywords get implemented, we need to use include facedir in the lookup
-    destInfo.extractScaled(this->eclState_, epsGridProperties, lookupIdx /* coincides with elemIdx when no LGRs */);
 
-    EclEpsScalingPoints<Scalar> destPoint;
+    // Note: The lookupIdx coincides with elemIdx in the absence of LGRs.
+    const unsigned satRegionIdx = epsGridProperties.satRegion(lookupIdx);
+
+    auto result = std::pair<EclEpsScalingPointsInfo<Scalar>, EclEpsScalingPoints<Scalar>> {
+        std::piecewise_construct,
+        std::forward_as_tuple(this->parent_.unscaledEpsInfo(satRegionIdx)),
+        std::forward_as_tuple()
+    };
+
+    const auto is_numaq_cell = std::ranges::binary_search
+        (this->numericAquiferCells_, elemIdx);
+
+    auto& [destInfo, destPoint] = result;
+
+    destInfo.extractScaled(this->eclState_,
+                           epsGridProperties,
+                           lookupIdx,
+                           is_numaq_cell);
+
+    const EclEpsConfig& config = (type == EclTwoPhaseSystemType::OilWater)
+         ? this->parent_.oilWaterConfig()
+         : ((type == EclTwoPhaseSystemType::GasOil)
+            ? this->parent_.gasOilConfig()
+            : this->parent_.gasWaterConfig());
+
     destPoint.init(destInfo, config, type);
-    return {destInfo, destPoint};
+
+    return result;
 }
 
 template <class Traits>
-std::tuple<EclEpsScalingPointsInfo<typename Traits::Scalar>,
-           EclEpsScalingPoints<typename Traits::Scalar>>
+std::pair<EclEpsScalingPointsInfo<typename Traits::Scalar>,
+          EclEpsScalingPoints<typename Traits::Scalar>>
 HystParams<Traits>::
-readScaledEpsPointsDrainage_(unsigned elemIdx, EclTwoPhaseSystemType type,
-                             const LookupFunction& fieldPropIdxOnLevelZero)
+readScaledEpsPointsDrainage_(const unsigned              elemIdx,
+                             const EclTwoPhaseSystemType type,
+                             const LookupFunction&       fieldPropIdxOnLevelZero) const
 {
-    return readScaledEpsPoints_(epsGridProperties_, elemIdx, type, fieldPropIdxOnLevelZero);
+    return this->readScaledEpsPoints_(this->epsGridProperties_, elemIdx,
+                                      type, fieldPropIdxOnLevelZero);
 }
 
 template <class Traits>
-std::tuple<EclEpsScalingPointsInfo<typename Traits::Scalar>,
-           EclEpsScalingPoints<typename Traits::Scalar>>
+std::pair<EclEpsScalingPointsInfo<typename Traits::Scalar>,
+          EclEpsScalingPoints<typename Traits::Scalar>>
 HystParams<Traits>::
-readScaledEpsPointsImbibition_(unsigned elemIdx, EclTwoPhaseSystemType type,
-                               const LookupFunction& fieldPropIdxOnLevelZero)
+readScaledEpsPointsImbibition_(const unsigned              elemIdx,
+                               const EclTwoPhaseSystemType type,
+                               const LookupFunction&       fieldPropIdxOnLevelZero) const
 {
-    return readScaledEpsPoints_(*epsImbGridProperties_, elemIdx, type, fieldPropIdxOnLevelZero);
+    assert(this->epsImbGridProperties_ && "Imbibition grid properties must be initialized");
+
+    return this->readScaledEpsPoints_(*this->epsImbGridProperties_, elemIdx,
+                                      type, fieldPropIdxOnLevelZero);
 }
 
 // Make some actual code, by realizing the previously defined templated class
 template class HystParams<ThreePhaseMaterialTraits<double,0,1,2,true,true>>;
 template class HystParams<ThreePhaseMaterialTraits<float,0,1,2,true,true>>;
+
 template class HystParams<ThreePhaseMaterialTraits<double,2,0,1,true,true>>;
 template class HystParams<ThreePhaseMaterialTraits<float,2,0,1,true,true>>;
+
 template class HystParams<ThreePhaseMaterialTraits<double,0,1,2,false,true>>;
 template class HystParams<ThreePhaseMaterialTraits<float,0,1,2,false,true>>;
 

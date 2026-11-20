@@ -64,6 +64,10 @@ class TableColumn;
 
 }
 
+namespace Opm::data {
+    class Solution;
+}
+
 namespace Opm::EclMaterialLaw {
 
 template<class Traits> class InitParams;
@@ -149,7 +153,8 @@ public:
     void initParamsForElements(const EclipseState& eclState, std::size_t numCompressedElems,
                                const std::function<std::vector<int>(const FieldPropsManager&, const std::string&, bool)>&
                                fieldPropIntOnLeafAssigner,
-                               const std::function<unsigned(unsigned)>& lookupIdxOnLevelZeroAssigner);
+                               const std::function<unsigned(unsigned)>& lookupIdxOnLevelZeroAssigner,
+                               const std::vector<unsigned>& numAquiferCells);
 
     /// Outcome of applySwatinit() in one cell.
     struct SwatinitResult
@@ -246,6 +251,8 @@ public:
     /// kept and the initial water saturation is recalculated from the curve.
     bool ppcwmaxModifySwlKeepsSwatinit() const
     { return ppcwmaxModifySwlKeepsSwatinit_; }
+
+    void exportEffectiveMaxCapPress(data::Solution& maxPc) const;
 
     bool enableEndPointScaling() const
     { return enableEndPointScaling_; }
