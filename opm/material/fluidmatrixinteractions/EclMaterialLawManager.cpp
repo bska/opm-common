@@ -28,8 +28,13 @@
 #include <opm/common/TimingMacros.hpp>
 #include <opm/common/OpmLog/OpmLog.hpp>
 
+#include <opm/output/data/Cells.hpp>
+#include <opm/output/data/Solution.hpp>
+
 #include <opm/input/eclipse/EclipseState/EclipseState.hpp>
 #include <opm/input/eclipse/EclipseState/Grid/SatfuncPropertyInitializers.hpp>
+
+#include <opm/input/eclipse/Units/UnitSystem.hpp>
 
 #include <opm/material/fluidmatrixinteractions/EclEpsGridProperties.hpp>
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawInitParams.hpp>
@@ -38,6 +43,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace Opm::EclMaterialLaw {
 
@@ -122,112 +129,141 @@ initFromState(const EclipseState& eclState)
 
 template<class TraitsT>
 void Manager<TraitsT>::
-initParamsForElements(const EclipseState& eclState, std::size_t numCompressedElems,
+initParamsForElements(const EclipseState& eclState,
+                      const std::size_t   numCompressedElems,
                       const std::function<std::vector<int>(const FieldPropsManager&, const std::string&, bool)>& fieldPropIntOnLeafAssigner,
-                      const std::function<unsigned(unsigned)>& lookupIdxOnLevelZeroAssigner)
+                      const std::function<unsigned(unsigned)>& lookupIdxOnLevelZeroAssigner,
+                      const std::vector<unsigned>&             numAquiferCells)
 {
-    InitParams<Traits> initParams {*this, eclState, numCompressedElems};
-    initParams.run(fieldPropIntOnLeafAssigner, lookupIdxOnLevelZeroAssigner);
-    params_ = std::move(initParams.params_);
+    auto initParams = InitParams<TraitsT> {
+        *this, eclState, numCompressedElems, numAquiferCells
+    };
+
+    initParams.run(fieldPropIntOnLeafAssigner,
+                   lookupIdxOnLevelZeroAssigner);
+
+    this->params_ = std::move(initParams.params_);
 }
 
-// TODO: Better (proper?) handling of mixed wettability systems - see ecl kw OPTIONS switch 74
-// Note: Without OPTIONS[74] the negative part of the Pcow curve is not scaled
+// TODO: Better (proper?) handling of mixed wettability systems - see ecl kw
+// OPTIONS switch 74 Note: Without OPTIONS[74] the negative part of the Pcow
+// curve is not scaled.
 template<class TraitsT>
 std::pair<typename TraitsT::Scalar, bool>
 Manager<TraitsT>::
-applySwatinit(unsigned elemIdx,
-              Scalar pcow,
-              Scalar Sw)
+applySwatinit(const unsigned elemIdx, const Scalar pcow, Scalar Sw)
 {
-    // Default is no SWATINIT scaling of the negative part of the Pcow curve, so look up saturation using the input Pcow curve
-    if (pcow <= 0.0) {
-        return {Sw, /*newSwatInit*/ true};
+    // Default is no SWATINIT scaling of the negative part of the Pcow
+    // curve, so look up saturation using the input Pcow curve.
+    if (pcow <= static_cast<Scalar>(0.0)) {
+        return { Sw, /* newSwatInit */ true };
     }
 
-    auto& elemScaledEpsInfo = params_.oilWaterScaledEpsInfoDrainage[elemIdx];
+    auto& elemScaledEpsInfo = this->params_
+        .oilWaterScaledEpsInfoDrainage[elemIdx];
+
     // Saturations within this tolerance of the connate saturation are treated
     // as connate, to be robust against roundoff, e.g., in connate saturations
     // derived as one minus the maximum gas saturation.
-    constexpr Scalar connateTolerance = 1.0e-6;
+    constexpr auto connateTolerance = static_cast<Scalar>(1.0e-6);
     const bool atConnate = Sw <= elemScaledEpsInfo.Swl + connateTolerance;
-    if (atConnate)
+    if (atConnate) {
         Sw = elemScaledEpsInfo.Swl;
-
-    // Two-phase gas/water runs have no oil/water curve: scale the gas/water
-    // Pc curve instead.  Its scaling reference is maxPcgo (see
-    // EclEpsScalingPoints::init for the GasWater system type).
-    const bool gasWater = this->isTwoPhaseGasWater_();
-    Scalar& maxPc = gasWater ? elemScaledEpsInfo.maxPcgo : elemScaledEpsInfo.maxPcow;
-
-    // specify a fluid state which only stores the saturations
-    using FluidState = SimpleModularFluidState<Scalar,
-                                                TraitsT::numPhases,
-                                                /*numComponents=*/0,
-                                                /*FluidSystem=*/void, /* -> don't care */
-                                                /*storePressure=*/false,
-                                                /*storeTemperature=*/false,
-                                                /*storeComposition=*/false,
-                                                /*storeFugacity=*/false,
-                                                /*storeSaturation=*/true,
-                                                /*storeDensity=*/false,
-                                                /*storeViscosity=*/false,
-                                                /*storeEnthalpy=*/false>;
-    FluidState fs;
-    fs.setSaturation(TraitsT::wettingPhaseIdx, Sw);
-    fs.setSaturation(TraitsT::gasPhaseIdx, 0);
-    fs.setSaturation(TraitsT::nonWettingPhaseIdx, 0);
-    std::array<Scalar, numPhases> pc = { 0 };
-    MaterialLaw::capillaryPressures(pc, materialLawParams(elemIdx), fs);
-    const Scalar pcowAtSw = gasWater
-        ? pc[gasPhaseIdx] - pc[waterPhaseIdx]
-        : pc[oilPhaseIdx] - pc[waterPhaseIdx];
-    constexpr const Scalar pcowAtSwThreshold = 1.0e-6; //Pascal
-
-    // avoid division by very small number and avoid negative PCW at connate Sw
-    // (look up saturation on input Pcow curve in this case)
-    if (pcowAtSw < pcowAtSwThreshold) {
-        return {Sw, /*newSwatInit*/ true};
     }
 
+    const auto pcowAtSw = [elemIdx, Sw, this]()
+    {
+        // Saturation-only fluid state.
+        auto fs = SimpleModularFluidState
+            <Scalar,
+             TraitsT::numPhases,
+             /* numComponents    = */ 0,
+             /* FluidSystem      = */ void, // <- don't care
+             /* storePressure    = */ false,
+             /* storeTemperature = */ false,
+             /* storeComposition = */ false,
+             /* storeFugacity    = */ false,
+             /* storeSaturation  = */ true,
+             /* storeDensity     = */ false,
+             /* storeViscosity   = */ false,
+             /* storeEnthalpy    = */ false> {};
+
+        fs.setSaturation(TraitsT::wettingPhaseIdx, Sw);
+        fs.setSaturation(TraitsT::gasPhaseIdx, Scalar{});
+        fs.setSaturation(TraitsT::nonWettingPhaseIdx, Scalar{});
+
+        auto pc = std::array<Scalar, numPhases>{};
+        MaterialLaw::capillaryPressures(pc, this->materialLawParams(elemIdx), fs);
+
+        return this->isTwoPhaseGasWater_()
+            ? pc[gasPhaseIdx] - pc[waterPhaseIdx]
+            : pc[oilPhaseIdx] - pc[waterPhaseIdx];
+    }();
+
+    // Avoid division by a very small number and avoid negative PCW at
+    // connate Sw (look up saturation on input Pcow curve in this case).
+    if (constexpr auto pcowAtSwThreshold = static_cast<Scalar>(1.0e-6); // Pascal.
+        pcowAtSw < pcowAtSwThreshold)
+    {
+        return { Sw, /* newSwatInit */ true };
+    }
+
+    // If we get here, the capillary pressure has a sufficiently large
+    // positive value.  Continue with maximum capillary pressure (PCW)
+    // scaling to honor SWATINIT value
+    auto& maxPc = this->isTwoPhaseGasWater_()
+        ? elemScaledEpsInfo.maxPcgo
+        : elemScaledEpsInfo.maxPcow;
+
+    // Note: The maximum capillary pressure (maxPc) includes the Leverett
+    // factor in runs with Leverett J-function scaling (keyword JFUNC).
+    //
     // Scaled maximum capillary pressure honouring SWATINIT.  Optionally keep
     // the unscaled maximum at connate saturation if honouring SWATINIT would
     // require a larger maximum capillary pressure.
-    const bool suppressScaleUp = atConnate && !swatinitScaleUpAtConnate_ && (pcow > pcowAtSw);
-    const Scalar newMaxPcow = suppressScaleUp ? maxPc : maxPc * (pcow/pcowAtSw);
+    const auto newMaxPcow = (atConnate && !swatinitScaleUpAtConnate_ && (pcow > pcowAtSw))
+        ? maxPc
+        : static_cast<Scalar>(maxPc * (pcow / pcowAtSw));
 
-    // Limit max. capillary pressure with PPCWMAX
+    // Limit maximum capillary pressure with PPCWMAX.
     bool newSwatInit = false;
-    int satRegionIdx = satnumRegionIdx(elemIdx);
-    if (enablePpcwmax() && (newMaxPcow > maxAllowPc_[satRegionIdx])) {
-        // Two options in PPCWMAX to modify connate Sw or not.  In both cases, init. Sw needs to be
-        // re-calculated (done in opm-simulators)
+
+    if (const auto satRegionIdx = this->satnumRegionIdx(elemIdx);
+        this->enablePpcwmax() &&
+        (newMaxPcow > this->maxAllowPc_[satRegionIdx]))
+    {
+        // Two options in PPCWMAX to modify connate Sw or not.  In both
+        // cases, the initial Sw needs to be re-calculated (deferred to
+        // simulator layer)
         newSwatInit = true;
-        if (modifySwl_[satRegionIdx] == false) {
-            // Max. cap. pressure set to PCWO in PPCWMAX
-            maxPc = maxAllowPc_[satRegionIdx];
+
+        if (! this->modifySwl_[satRegionIdx]) {
+            // Maximum capillary pressure set to PCOW in PPCWMAX.
+            maxPc = this->maxAllowPc_[satRegionIdx];
         }
         else {
-            // Max. cap. pressure remains unscaled and connate Sw is set to SWATINIT value
+            // Maximum capillary pressure remains unscaled and connate Sw is
+            // set to SWATINIT value.
             elemScaledEpsInfo.Swl = Sw;
         }
     }
-    // Max. cap. pressure adjusted from SWATINIT data
-    else
+    else {
+        // Maximum capillary pressure adjusted from SWATINIT data.
         maxPc = newMaxPcow;
+    }
 
-    if (gasWater) {
-        gasWaterScaledEpsPointsDrainage(elemIdx).init(elemScaledEpsInfo,
-                                                      gasWaterConfig_,
-                                                      EclTwoPhaseSystemType::GasWater);
+    if (this->isTwoPhaseGasWater_()) {
+        this->gasWaterScaledEpsPointsDrainage(elemIdx)
+            .init(elemScaledEpsInfo, this->gasWaterConfig_,
+                  EclTwoPhaseSystemType::GasWater);
     }
     else {
-        oilWaterScaledEpsPointsDrainage(elemIdx).init(elemScaledEpsInfo,
-                                                      oilWaterConfig_,
-                                                      EclTwoPhaseSystemType::OilWater);
+        this->oilWaterScaledEpsPointsDrainage(elemIdx)
+            .init(elemScaledEpsInfo, this->oilWaterConfig_,
+                  EclTwoPhaseSystemType::OilWater);
     }
 
-    return {Sw, newSwatInit};
+    return { Sw, newSwatInit };
 }
 
 template<class TraitsT>
@@ -272,6 +308,102 @@ auto& getDrainageParams(MaybeHystParams& p)
     }
 }
 } // anon namespace
+
+template <class TraitsT>
+void Manager<TraitsT>::exportEffectiveMaxCapPress(data::Solution& maxPc) const
+{
+    // Export the maximum capillary pressure of a single two-phase system's
+    // drainage curve and, in runs with hysteresis, its imbibition curve.
+    // The callback 'twoPhaseParams' extracts the two-phase system's
+    // parameters from those of a single cell.
+    auto exportMaxPc = [this, &maxPc](const std::string& name, auto twoPhaseParams)
+    {
+        auto exportCurve = [this, &maxPc, &twoPhaseParams]
+            (const std::string& curveName, auto epsParams)
+        {
+            // Note: We intentionally and unconditionally export these
+            // values as 'double' regardless of what 'Scalar' happens to be.
+            // Making this depend on 'Scalar' will just defer the
+            // Scalar -> double conversion to Solution::insert().
+            auto pc = std::vector<double>(this->params_.materialLawParams.size());
+
+            std::ranges::transform(this->params_.materialLawParams, pc.begin(),
+                                   [&twoPhaseParams, &epsParams](const auto& mlp)
+                                   {
+                                       return epsParams(twoPhaseParams(mlp))
+                                           .scaledPoints().maxPcnw();
+                                   });
+
+            maxPc.insert(curveName, UnitSystem::measure::pressure,
+                         std::move(pc), data::TargetType::INIT);
+        };
+
+        exportCurve(name, [](const auto& params) -> const auto&
+        { return getDrainageParams<Traits>(params); });
+
+        if constexpr (Traits::enableHysteresis) {
+            if (this->enableHysteresis()) {
+                exportCurve("I" + name, [](const auto& params) -> const auto&
+                { return params.imbibitionParams(); });
+            }
+        }
+    };
+
+    auto exportThreePhase = [&exportMaxPc]<EclMultiplexerApproach approach>()
+    {
+        exportMaxPc("PCW", [](const auto& mlp) -> const auto&
+        { return mlp.template getRealParams<approach>().oilWaterParams(); });
+
+        exportMaxPc("PCG", [](const auto& mlp) -> const auto&
+        { return mlp.template getRealParams<approach>().gasOilParams(); });
+    };
+
+    auto exportTwoPhase = [this, &exportMaxPc]()
+    {
+        constexpr auto approach = EclMultiplexerApproach::TwoPhase;
+
+        switch (this->twoPhaseApproach_) {
+        case EclTwoPhaseApproach::GasOil:
+            exportMaxPc("PCG", [](const auto& mlp) -> const auto&
+            { return mlp.template getRealParams<approach>().gasOilParams(); });
+            break;
+
+        case EclTwoPhaseApproach::OilWater:
+            exportMaxPc("PCW", [](const auto& mlp) -> const auto&
+            { return mlp.template getRealParams<approach>().oilWaterParams(); });
+            break;
+
+        case EclTwoPhaseApproach::GasWater:
+            exportMaxPc("PCW", [](const auto& mlp) -> const auto&
+            { return mlp.template getRealParams<approach>().gasWaterParams(); });
+            break;
+        }
+    };
+
+    // InitParams::initThreePhaseParams_() assigns threePhaseApproach_ to
+    // every cell, so we need only inspect the approach once.
+    switch (this->threePhaseApproach_) {
+    case EclMultiplexerApproach::Default:
+        exportThreePhase.template operator()<EclMultiplexerApproach::Default>();
+        break;
+
+    case EclMultiplexerApproach::Stone1:
+        exportThreePhase.template operator()<EclMultiplexerApproach::Stone1>();
+        break;
+
+    case EclMultiplexerApproach::Stone2:
+        exportThreePhase.template operator()<EclMultiplexerApproach::Stone2>();
+        break;
+
+    case EclMultiplexerApproach::TwoPhase:
+        exportTwoPhase();
+        break;
+
+    case EclMultiplexerApproach::OnePhase:
+        // No capillary pressure in single-phase runs.
+        break;
+    }
+}
 
 template<class TraitsT>
 const typename Manager<TraitsT>::MaterialLawParams&

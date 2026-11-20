@@ -1379,7 +1379,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasOil, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.0;
     Scalar tol = 1e-3;
@@ -1435,7 +1435,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasOilScanning, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.0;
     Scalar tol = 1e-3;
@@ -1509,7 +1509,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pBakerConnateWaterScanning, Sca
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.12;
     Scalar tol = 1e-3;
@@ -1583,7 +1583,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasOilScanningWetting, Scalar, T
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.0;
     Scalar tol = 1e-3;
@@ -1652,7 +1652,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasOilScanningWetting, Scalar, T
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar sgmax_out2= 0.0;
         Scalar shmax_out2= 0.0;
         Scalar somin_out2= 0.0;
@@ -1704,7 +1704,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pBakerConnateWaterScanningWetti
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.12;
     Scalar tol = 1e-3;
@@ -1795,7 +1795,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pBakerConnateWaterScanningWetti
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar sgmax_out2= 0.0;
         Scalar shmax_out2= 0.0;
         Scalar somin_out2= 0.0;
@@ -1847,7 +1847,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pStone1ConnateWaterScanningWett
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.12;
     Scalar tol = 1e-3;
@@ -1924,7 +1924,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pStone1ConnateWaterScanningWett
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar sgmax_out2= 0.0;
         Scalar shmax_out2= 0.0;
         Scalar somin_out2= 0.0;
@@ -1976,7 +1976,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pStone2ConnateWaterScanningWett
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.12;
     Scalar tol = 1e-3;
@@ -2053,7 +2053,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pStone2ConnateWaterScanningWett
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar sgmax_out2= 0.0;
         Scalar shmax_out2= 0.0;
         Scalar somin_out2= 0.0;
@@ -2105,7 +2105,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisCarlsonGasOilScanning, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sw = 0.0;
     Scalar tol = 1e-3;
@@ -2188,7 +2188,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisCarlsonGasOilScanning, Scalar, Types)
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar sgmax_out2= 0.0;
         Scalar shmax_out2= 0.0;
         Scalar somin_out2= 0.0;
@@ -2240,7 +2240,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughOilWater, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -2298,7 +2298,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughOilWaterScanning, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -2364,7 +2364,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughOilWaterScanning, Scalar, Types)
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar somax_out2 = 0.0;
         Scalar swmax_out2 = 0.0;
         Scalar swmin_out2 = 0.0;
@@ -2414,7 +2414,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughWettingOilWater, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -2511,7 +2511,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughWettingOilWater, Scalar, Types)
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar somax_out2 = 0.0;
         Scalar swmax_out2 = 0.0;
         Scalar swmin_out2 = 0.0;
@@ -2560,7 +2560,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pBakerScanning, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -2624,7 +2624,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKillough3pBakerScanning, Scalar, Types)
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar somax_out2 = 0.0;
         Scalar swmax_out2 = 0.0;
         Scalar swmin_out2 = 0.0;
@@ -2674,7 +2674,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughWetting3phaseBaker, Scalar, Type
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -2767,7 +2767,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughWetting3phaseBaker, Scalar, Type
     {
         MaterialLawManager hysteresis_restart;
         hysteresis_restart.initFromState(eclState);
-        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        hysteresis_restart.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         Scalar somax_out2 = 0.0;
         Scalar swmax_out2 = 0.0;
         Scalar swmin_out2 = 0.0;
@@ -2815,7 +2815,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasWater, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar So = 0.0;
     Scalar tol = 1e-3;
@@ -2873,7 +2873,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasWaterEndScale, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     Scalar So = 0.0;
     Scalar tol = 1e-3;
@@ -2931,7 +2931,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterKrEndpointScaling, Scalar, Types)
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = manager.materialLawParams(0);
     Scalar So = 0.0;
     Scalar tol = 1e-3;
@@ -3034,7 +3034,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterImbibitionOnlyKrEndpointScaling, Scalar, T
 
         MaterialLawManager manager;
         manager.initFromState(eclState);
-        manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
         auto& param = manager.materialLawParams(0);
 
         std::array<Scalar,numPhases> kr = {0.0, 0.0, 0.0};
@@ -3149,7 +3149,7 @@ static std::vector<std::array<Scalar,2>> gasWaterRelpermPath(const std::string& 
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = manager.materialLawParams(0);
 
     std::vector<std::array<Scalar,2>> result;
@@ -3707,7 +3707,10 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterImbibitionPcScalingConfig, Scalar, Types)
         BOOST_CHECK_NO_THROW(manager = init(deckString("JFUNC\n GAS 1* 22.0 /\n", "IPCG\n 1*0.5 /\n")));
         BOOST_REQUIRE(manager);
         BOOST_CHECK(manager->gasWaterImbibitionConfig().enableLeverettScaling());
-        BOOST_CHECK(!manager->gasWaterImbibitionConfig().enablePcScaling());
+
+        // Leverett scaling is implemented as vertical Pc scaling, with
+        // the IPCG keyword being ignored.
+        BOOST_CHECK(manager->gasWaterImbibitionConfig().enablePcScaling());
     }
 }
 
@@ -3800,7 +3803,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterZeroReferenceKrEndpointScaling, Scalar, Ty
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = manager.materialLawParams(0);
 
     std::array<Scalar,numPhases> kr = {0.0, 0.0, 0.0};
@@ -3844,7 +3847,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterThreePointKrEndpointScaling, Scalar, Types
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = manager.materialLawParams(0);
     Scalar So = 0.0;
     Scalar tol = 1e-3;
@@ -3938,7 +3941,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(OilWaterThreePointKrEndpointScaling, Scalar, Types
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = manager.materialLawParams(0);
     Scalar Sg = 0.0;
     Scalar tol = 1e-3;
@@ -4024,7 +4027,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterPcEndpointScaling, Scalar, Types)
 
     MaterialLawManager lowManager;
     lowManager.initFromState(lowEclState);
-    lowManager.initParamsForElements(lowEclState, n, doOldLookup, doNothing);
+    lowManager.initParamsForElements(lowEclState, n, doOldLookup, doNothing, {});
     auto& lowParam = lowManager.materialLawParams(0);
 
     const auto highDeck = parser.parseString(hysterDeckStringGasWaterPcEndScaleHighPcg);
@@ -4032,7 +4035,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWaterPcEndpointScaling, Scalar, Types)
 
     MaterialLawManager highManager;
     highManager.initFromState(highEclState);
-    highManager.initParamsForElements(highEclState, n, doOldLookup, doNothing);
+    highManager.initParamsForElements(highEclState, n, doOldLookup, doNothing, {});
     auto& highParam = highManager.materialLawParams(0);
 
     Scalar So = 0.0;
@@ -4085,7 +4088,7 @@ BOOST_AUTO_TEST_CASE(GasWaterSgfnPcogIgnoredWarning)
 
         MaterialLawManager manager;
         manager.initFromState(eclState);
-        manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
 
         BOOST_CHECK_EQUAL(std::size_t(0), counter->numMessages(Opm::Log::MessageType::Warning));
     }
@@ -4102,7 +4105,7 @@ BOOST_AUTO_TEST_CASE(GasWaterSgfnPcogIgnoredWarning)
 
         MaterialLawManager manager;
         manager.initFromState(eclState);
-        manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+        manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
 
         BOOST_CHECK_GT(counter->numMessages(Opm::Log::MessageType::Warning), std::size_t(0));
     }
@@ -4123,7 +4126,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisKilloughGasWaterFix, Scalar, Types)
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
     const Scalar So = 0.0;
     Scalar tol = 1e-3;
@@ -4275,7 +4278,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisRollbackRoundtrip3pStone1, Scalar, Types
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
 
     // 1. Establish initial drainage history up to Sg = 0.35, then reverse to Sg = 0.20
@@ -4377,7 +4380,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisCompactSnapshotAndWagRollback, Scalar, T
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, 1, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, 1, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
 
     auto update = [&](Scalar sg, Scalar sw) {
@@ -4451,7 +4454,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(HysteresisRollbackRoundtrip2pGasOil, Scalar, Types
 
     MaterialLawManager hysteresis;
     hysteresis.initFromState(eclState);
-    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    hysteresis.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     auto& param = hysteresis.materialLawParams(0);
 
     // 1. Establish initial drainage history up to Sg = 0.35, then reverse to Sg = 0.20
@@ -4597,7 +4600,7 @@ struct WagCell
         : eclState(Opm::Parser{}.parseString(deckString))
     {
         manager.initFromState(eclState);
-        manager.initParamsForElements(eclState, 1, doOldLookup, doNothing);
+        manager.initParamsForElements(eclState, 1, doOldLookup, doNothing, {});
     }
 
     typename Fixture<Scalar>::FluidState fluidState(Scalar sw, Scalar sg) const

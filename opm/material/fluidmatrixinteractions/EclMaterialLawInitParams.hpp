@@ -39,12 +39,16 @@
 namespace Opm {
     class EclipseState;
     class FieldPropsManager;
-}
+} // namespace Opm
 
 namespace Opm::EclMaterialLaw {
 
 template<class Traits> class HystParams;
 template<class Traits> class Manager;
+
+} // namespace Opm::EclMaterialLaw
+
+namespace Opm::EclMaterialLaw {
 
 template<class Traits>
 class InitParams
@@ -54,7 +58,8 @@ class InitParams
 public:
     InitParams(const Manager<Traits>& parent,
                const EclipseState& eclState,
-               std::size_t numCompressedElems);
+               std::size_t numCompressedElems,
+               const std::vector<unsigned>& numAquiferCells);
 
     using LookupFunction = std::function<unsigned(unsigned)>;
     using IntLookupFunction = std::function<std::vector<int>(const FieldPropsManager&,
@@ -115,6 +120,7 @@ private:
     const Manager<Traits>& parent_;
     const EclipseState& eclState_;
     std::size_t numCompressedElems_;
+    std::vector<unsigned> numAquiferCells_;
 
     std::unique_ptr<EclEpsGridProperties> epsImbGridProperties_; // imbibition
     EclEpsGridProperties epsGridProperties_;    // drainage
@@ -122,4 +128,4 @@ private:
 
 } // namespace Opm::EclMaterialLaw
 
-#endif
+#endif // OPM_ECL_MATERIAL_LAW_INIT_PARAMS_HPP

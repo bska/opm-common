@@ -39,6 +39,8 @@
 #include <opm/material/fluidmatrixinteractions/EclMaterialLawManager.hpp>
 #include <opm/material/fluidstates/SimpleModularFluidState.hpp>
 
+#include <opm/output/data/Solution.hpp>
+
 #include <opm/input/eclipse/Parser/Parser.hpp>
 #include <opm/input/eclipse/Deck/Deck.hpp>
 #include <opm/input/eclipse/EclipseState/EclipseState.hpp>
@@ -47,6 +49,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <vector>
 
 // values of strings taken from the SPE1 test case1 of opm-data
 static constexpr const char* fam1DeckString =
@@ -680,7 +683,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Fam1Fam2Hysteresis, Scalar, Types)
 
     MaterialLawManager fam1materialLawManager;
     fam1materialLawManager.initFromState(eclState);
-    fam1materialLawManager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    fam1materialLawManager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
 
     BOOST_CHECK(!fam1materialLawManager.enableEndPointScaling());
     BOOST_CHECK(!fam1materialLawManager.enableHysteresis());
@@ -690,7 +693,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Fam1Fam2Hysteresis, Scalar, Types)
 
     MaterialLawManager fam2MaterialLawManager;
     fam2MaterialLawManager.initFromState(fam2EclState);
-    fam2MaterialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing);
+    fam2MaterialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing, {});
 
     BOOST_CHECK(!fam2MaterialLawManager.enableEndPointScaling());
     BOOST_CHECK(!fam2MaterialLawManager.enableHysteresis());
@@ -700,7 +703,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Fam1Fam2Hysteresis, Scalar, Types)
 
     MaterialLawManager hysterMaterialLawManager;
     hysterMaterialLawManager.initFromState(hysterEclState);
-    hysterMaterialLawManager.initParamsForElements(hysterEclState, n, doOldLookup, doNothing);
+    hysterMaterialLawManager.initParamsForElements(hysterEclState, n, doOldLookup, doNothing, {});
 
     BOOST_CHECK(!hysterMaterialLawManager.enableEndPointScaling());
     BOOST_CHECK(hysterMaterialLawManager.enableHysteresis());
@@ -791,14 +794,14 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasOil, Scalar, Types)
 
     MaterialLawManager fam1materialLawManager;
     fam1materialLawManager.initFromState(fam1EclState);
-    fam1materialLawManager.initParamsForElements(fam1EclState, n, doOldLookup, doNothing);
+    fam1materialLawManager.initParamsForElements(fam1EclState, n, doOldLookup, doNothing, {});
 
     const auto fam2Deck = parser.parseString(fam2DeckStringGasOil);
     const Opm::EclipseState fam2EclState(fam2Deck);
 
     MaterialLawManager fam2MaterialLawManager;
     fam2MaterialLawManager.initFromState(fam2EclState);
-    fam2MaterialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing);
+    fam2MaterialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing, {});
 
     for (unsigned elemIdx = 0; elemIdx < n; ++elemIdx) {
         for (int i = 0; i < 100; ++ i) {
@@ -853,14 +856,14 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GasWater, Scalar, Types)
 
     MaterialLawManager fam2materialLawManager;
     fam2materialLawManager.initFromState(fam2EclState);
-    fam2materialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing);
+    fam2materialLawManager.initParamsForElements(fam2EclState, n, doOldLookup, doNothing, {});
 
     const auto fam3Deck = parser.parseString(fam3DeckStringGasWater);
     const Opm::EclipseState fam3EclState(fam3Deck);
 
     MaterialLawManager fam3materialLawManager;
     fam3materialLawManager.initFromState(fam3EclState);
-    fam3materialLawManager.initParamsForElements(fam3EclState, n, doOldLookup, doNothing);
+    fam3materialLawManager.initParamsForElements(fam3EclState, n, doOldLookup, doNothing, {});
 
     for (unsigned elemIdx = 0; elemIdx < n; ++elemIdx) {
         for (int i = 0; i < 100; ++ i) {
@@ -918,7 +921,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Let, Scalar, Types)
 
     MaterialLawManager letmaterialLawManager;
     letmaterialLawManager.initFromState(letEclState);
-    letmaterialLawManager.initParamsForElements(letEclState, n, doOldLookup, doNothing);
+    letmaterialLawManager.initParamsForElements(letEclState, n, doOldLookup, doNothing, {});
 
     Scalar Swco = 0.1;
     Scalar psi2Pa = 6894.7573;
@@ -1066,7 +1069,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitMaxPcAndRestart, Scalar, Types)
             {
                 MaterialLawManager mgr;
                 mgr.initFromState(eclState);
-                mgr.initParamsForElements(eclState, n, doOldLookup, doNothing);
+                mgr.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
                 return mgr;
             };
 
@@ -1157,7 +1160,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitScaleUpAtConnate, Scalar, Types)
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     BOOST_CHECK(!manager.swatinitScaleUpAtConnate());
 
     // Default: SWATINIT at or below connate does not scale the curve up.
@@ -1186,7 +1189,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitScaleUpAtConnate, Scalar, Types)
 
     MaterialLawManager scaleUpManager;
     scaleUpManager.initFromState(eclState);
-    scaleUpManager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    scaleUpManager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     scaleUpManager.setSwatinitScaleUpAtConnate(true);
     BOOST_CHECK(scaleUpManager.swatinitScaleUpAtConnate());
 
@@ -1248,7 +1251,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitScaleUpAtConnateGasWater, Scalar, Types)
 
     MaterialLawManager manager;
     manager.initFromState(eclState);
-    manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     BOOST_CHECK(!manager.swatinitScaleUpAtConnate());
 
     for (unsigned elemIdx = 0; elemIdx < n; ++elemIdx) {
@@ -1292,7 +1295,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitScaleUpAtConnateGasWater, Scalar, Types)
 
     MaterialLawManager scaleUpManager;
     scaleUpManager.initFromState(eclState);
-    scaleUpManager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+    scaleUpManager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
     scaleUpManager.setSwatinitScaleUpAtConnate(true);
 
     // Scale-up enabled: SWATINIT at or below connate scales the curve up to
@@ -1370,7 +1373,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitAtConnatePpcwmax, Scalar, Types)
         BOOST_TEST_CONTEXT("Scale up at connate: " << scaleUp) {
             MaterialLawManager manager;
             manager.initFromState(eclState);
-            manager.initParamsForElements(eclState, n, doOldLookup, doNothing);
+            manager.initParamsForElements(eclState, n, doOldLookup, doNothing, {});
             manager.setSwatinitScaleUpAtConnate(scaleUp);
             BOOST_REQUIRE(manager.enablePpcwmax());
 
@@ -1392,6 +1395,148 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(SwatinitAtConnatePpcwmax, Scalar, Types)
                 BOOST_CHECK_CLOSE(manager.oilWaterScaledEpsInfoDrainage(1).maxPcow, maxPc, tol);
                 BOOST_CHECK_CLOSE(manager.oilWaterScaledEpsInfoDrainage(1).Swl, Scalar{0.2}, tol);
             }
+        }
+    }
+}
+
+namespace {
+
+// Two cells with different drainage (SATNUM) and imbibition (IMBNUM)
+// regions.  In region 'i', the maximum capillary pressure is 'i' bar for
+// the water curve (oil/water or gas/water) and '10*i' bar for the gas/oil
+// curve.
+std::string maxCapPressDeckString(const std::string& phases,
+                                  const std::string& krModel,
+                                  const bool         hysteresis)
+{
+    const auto has = [&phases](const char* phase)
+    { return phases.find(phase) != std::string::npos; };
+
+    auto swof = std::string { "SWOF\n" };
+    auto sgof = std::string { "SGOF\n" };
+    auto swfn = std::string { "SWFN\n" };
+    auto sgfn = std::string { "SGFN\n" };
+    for (const auto* region : { "1", "2", "3", "4" }) {
+        const auto pc = std::string { region };
+
+        swof += "0.1 0.0 1.0 " + pc + "\n1.0 1.0 0.0 0.0 /\n";
+        sgof += "0.0 0.0 1.0 0.0\n0.9 1.0 0.0 " + pc + "0 /\n";
+        swfn += "0.1 0.0 " + pc + "\n1.0 1.0 0.0 /\n";
+        sgfn += "0.0 0.0 0.0\n0.9 1.0 0.0 /\n";
+    }
+
+    const auto satfunc = !has("OIL")
+        ? swfn + sgfn
+        : (has("WATER") ? swof : "") + (has("GAS") ? sgof : "");
+
+    return "RUNSPEC\n"
+        "DIMENS\n 2 1 1 /\n"
+        "TABDIMS\n 4 /\n"
+        + phases
+        + "METRIC\n"
+        + (hysteresis ? "SATOPTS\n HYSTER /\n" : "")
+        + "GRID\n"
+        "DX\n 2*100 /\n"
+        "DY\n 2*100 /\n"
+        "DZ\n 2*10 /\n"
+        "TOPS\n 2*1000 /\n"
+        "PORO\n 2*0.25 /\n"
+        "PROPS\n"
+        + krModel
+        + (hysteresis ? "EHYSTR\n 0.1 0 0.1 1* BOTH /\n" : "")
+        + satfunc
+        + "REGIONS\n"
+        "SATNUM\n 1 2 /\n"
+        + (hysteresis ? "IMBNUM\n 3 4 /\n" : "");
+}
+
+template <class Traits>
+Opm::data::Solution exportMaxCapPress(const std::string& deckString)
+{
+    const auto deck = Opm::Parser{}.parseString(deckString);
+    const Opm::EclipseState eclState(deck);
+
+    Opm::EclMaterialLaw::Manager<Traits> mgr;
+    mgr.initFromState(eclState);
+    mgr.initParamsForElements(eclState, eclState.getInputGrid().getCartesianSize(),
+                              doOldLookup, doNothing, {});
+
+    Opm::data::Solution maxPc;
+    mgr.exportEffectiveMaxCapPress(maxPc);
+
+    return maxPc;
+}
+
+} // Anonymous namespace
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ExportEffectiveMaxCapPress, Scalar, Types)
+{
+    using HystTraits = typename Fixture<Scalar>::MaterialTraits;
+    using NoHystTraits = Opm::ThreePhaseMaterialTraits<Scalar, 0, 1, 2,
+                                                       /* enableHysteresis = */ false,
+                                                       /* enableEndpointScaling = */ true>;
+
+    struct Case
+    {
+        std::string phases{};
+        std::string krModel{};
+        bool hasPcw{};
+        bool hasPcg{};
+    };
+
+    const auto cases = std::vector<Case> {
+        { "OIL\nGAS\nWATER\n", "",         true,  true  },
+        { "OIL\nGAS\nWATER\n", "STONE1\n", true,  true  },
+        { "OIL\nGAS\nWATER\n", "STONE2\n", true,  true  },
+        { "OIL\nWATER\n",      "",         true,  false },
+        { "OIL\nGAS\n",        "",         false, true  },
+        { "GAS\nWATER\n",      "",         true,  false },
+    };
+
+    const auto check = [](const Opm::data::Solution& maxPc,
+                          const std::string& name,
+                          const bool expectPresent,
+                          const double pc0, const double pc1)
+    {
+        BOOST_TEST_CONTEXT("Vector " << name) {
+            BOOST_REQUIRE_EQUAL(maxPc.has(name), expectPresent);
+
+            if (! expectPresent) { return; }
+
+            const auto& pc = maxPc.template data<double>(name);
+            BOOST_REQUIRE_EQUAL(pc.size(), std::size_t{2});
+
+            constexpr auto bar = 1.0e5;
+            BOOST_CHECK_CLOSE(pc[0], pc0 * bar, 1.0e-3);
+            BOOST_CHECK_CLOSE(pc[1], pc1 * bar, 1.0e-3);
+        }
+    };
+
+    for (const auto& c : cases) {
+        for (const auto hysteresis : { false, true }) {
+            BOOST_TEST_CONTEXT("Phases:\n" << c.phases << c.krModel
+                               << "Hysteresis: " << hysteresis)
+            {
+                const auto maxPc = exportMaxCapPress<HystTraits>
+                    (maxCapPressDeckString(c.phases, c.krModel, hysteresis));
+
+                check(maxPc, "PCW",  c.hasPcw, 1.0, 2.0);
+                check(maxPc, "PCG",  c.hasPcg, 10.0, 20.0);
+                check(maxPc, "IPCW", c.hasPcw && hysteresis, 3.0, 4.0);
+                check(maxPc, "IPCG", c.hasPcg && hysteresis, 30.0, 40.0);
+            }
+        }
+
+        BOOST_TEST_CONTEXT("Phases:\n" << c.phases << c.krModel
+                           << "Hysteresis disabled at compile time")
+        {
+            const auto maxPc = exportMaxCapPress<NoHystTraits>
+                (maxCapPressDeckString(c.phases, c.krModel, /* hysteresis = */ false));
+
+            check(maxPc, "PCW",  c.hasPcw, 1.0, 2.0);
+            check(maxPc, "PCG",  c.hasPcg, 10.0, 20.0);
+            check(maxPc, "IPCW", false, 0.0, 0.0);
+            check(maxPc, "IPCG", false, 0.0, 0.0);
         }
     }
 }
